@@ -22,13 +22,20 @@ def _slug(text: str) -> str:
     text = re.sub(r"[^a-z0-9]+", "_", str(text).strip().lower())
     return text.strip("_") or "panel"
 
-def _savefig(fig, out_base, formats, dpi) -> list[str]:
+def _savefig(fig, out_base, formats, dpi, close: bool = True) -> list[str]:
+    """Save `fig` once per format, then close it (close=False keeps it open for more drawing).
+    pyplot holds every figure until it is closed, so saving in a loop without closing piles them up:
+    matplotlib's '>20 figures opened' warning, then memory. Closing in `finally` also covers a failed save."""
     paths = []
-    for ext in formats:
-        ext = str(ext).lstrip(".")
-        p = Path(out_base).with_suffix(f".{ext}")
-        fig.savefig(p, dpi=int(dpi), bbox_inches="tight")
-        paths.append(str(p))
+    try:
+        for ext in formats:
+            ext = str(ext).lstrip(".")
+            p = Path(out_base).with_suffix(f".{ext}")
+            fig.savefig(p, dpi=int(dpi), bbox_inches="tight")
+            paths.append(str(p))
+    finally:
+        if close:
+            plt.close(fig)
     return paths
 
 def _cmap_with_bad(name, bad_color):

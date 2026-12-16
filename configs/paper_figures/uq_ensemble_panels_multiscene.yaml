@@ -1,0 +1,36 @@
+# Figure 21: ensemble panels of the 3D density at 1.5 R_sun, high-noise condition (noise_x9), development scene
+# (CR2283, paper_F) and held-out scene (CR2290) in one figure. Needs both batch outputs first:
+#   python -m coronerf.tools.disagreement --kind batch --spec seed_disagreement_batch_paper_F.yaml --device cuda
+#   python -m coronerf.tools.disagreement --kind batch --spec seed_disagreement_batch_heldout_cr2290.yaml --device cuda
+#   python -m coronerf.tools.paper_figures --kind ensemble_panels_multiscene --spec uq_ensemble_panels_multiscene.yaml
+figure_id: { group: uq, slug: ensemble_panels_multiscene, section: main }
+ensemble_panels_multiscene:
+  name: fig_ensemble_panels_multiscene
+  output_dir: ../../paper_outputs/figures/uq
+  # one row per seed-disagreement arrays.npz (disagreement --kind batch); rows may come from different benchmarks
+  rows:
+    - label: "CR2283\n(development)"
+      quantity: ne
+      disagreement_npz: ../../runs_benchmarks/2026_06_19__paper_F_epistemic_uncertainty/diagnostics/seed_disagreement/noise_x9/arrays.npz
+    - label: "CR2290\n(held-out)"
+      quantity: ne
+      disagreement_npz: ../../runs_benchmarks/2026_11_06__paper_F_heldout_cr2290/diagnostics/seed_disagreement/noise_x9/arrays.npz
+  columns: [ens_mean, ens_err, disagreement]   # any of {gt, ens_mean, ens_err, disagreement}
+  shared_color: columns       # one colour scale per column across the rows (panels: each panel its own)
+  colorbar: auto              # auto -> here one bar per column, under the last row
+  # vlim: { ens_err: [0.0, 0.35], disagreement: [0.0, 0.07] }   # optional fixed limits per column
+  annotate_rho: false         # true: print each row's shell rho(sigma_ens, eps_mean) on its sigma_ens panel
+  formats: [pdf, png]
+  plot:
+    figsize: [9, 3.8]
+    wspace: 0.025
+    hspace: 0.08
+    percentile: [2, 98]
+    field_cmap: magma
+    bad_color: white
+    title_fontsize: 10
+    label_fontsize: 10
+    cbar_fontsize: 7
+    cbar_size: 0.06           # colour-bar height, as a fraction of a map's height
+    cbar_pad: 0.04            # gap above it, same units
+    dpi: 300

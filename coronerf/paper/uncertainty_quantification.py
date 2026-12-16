@@ -140,7 +140,7 @@ def fig_identifiability(spec_path, device_override=None, output_dir_override=Non
     cfg, root = _cfg(spec_path, "identifiability")
     out = _outdir(cfg, root, output_dir_override)
     sw = Path(_resolve_path(cfg["sweep_dir"], root))          # runs_identifiability/sweeps/<name>
-    def load_an(cid): return np.load(sw / "conditions" / cid / "analysis.npz")     # from sweep save (patch 2)
+    def load_an(cid): return np.load(sw / "conditions" / cid / "analysis.npz")     # from the sweep save
 
     # ---- side-by-side layout: spectrum (left) + projection panel(s) (right) ----
     # kind of a hack, what the current paper uses

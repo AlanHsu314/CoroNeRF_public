@@ -1,0 +1,48 @@
+##########################################################################################################
+### Quadrature mismatch: the localization analysis (paper Table 20; the quantities of Tables 3 and 4)
+###   python -m coronerf.tools.disagreement --kind baselines --spec baselines_quadrature_F.yaml --device cuda
+###   -> runs_identifiability/baselines/quadratureF_baselines/clean_300v/   (baselines.json/.npz + figures)
+### The ensemble: 2026_11_10__paper_F_quadrature_step1024.yaml, 10 clean seeds at 300 views, data rendered at step
+### 1/1024 and inverted at the production step 1/256 (paper_F's clean_300v is its matched twin, seed for seed).
+### baselines_paper_F.yaml with only these changes:
+###   1. name -> quadratureF_baselines
+###   2. the TOP-LEVEL benchmark_dir -> the quadrature benchmark (the seeds whose sigma_ens / error are scored)
+###   3. conditions: clean_300v only
+### The base operator block is paper_F's VERBATIM, so it hashes to the same tag and reuses paper_F's operator
+### (runs_identifiability/operators/paperF_base__<tag>, no rebuild). Its truth m* is CR2283's, which the 1/1024
+### data share (same cube, LUT, cameras and rays). Everything else (control grid, rays, whitening, band, shells, E_cap,
+### AUSE grid, bootstrap, leave-one-out) is paper_F's, so every number compares directly with
+### runs_identifiability/baselines/paperF_baselines/clean_300v/.
+##########################################################################################################
+baselines:
+  name: quadratureF_baselines
+  benchmark_dir: ../../runs_benchmarks/2026_11_10__paper_F_quadrature_step1024   # << the quadrature ensemble
+  output_root: ../../runs_identifiability          # reuses operators/paperF_base__<tag> (base block below: paper_F verbatim)
+  device: cuda
+  path_remap:
+      enabled: true
+      prefix_rewrites:
+        - {from: <REPO_ROOT>,
+           to: <REPO_ROOT>}
+  band: { r_min: 1.1, r_max: 2.0 }                 # pooled inner band; or e.g. radii: [1.5]
+  shells: { edges: [] }                            # [] -> one shell per native in-band radius (3 shells at n_r=8).
+                                                   # for ~0.1R shells: set base.grid.n_r: 20 AND edges: [1.10,1.20,...,2.00]
+  ecap: { max_splits: 2000, seed: 0 }              # per-field E_cap + split-seed generalization + longitude-rotation null
+  t_grid: { n: 100, t_max: 0.95 }                  # abstention grid for AUSE
+  n_random: 20
+  n_boot: 2000                                     # bootstrap CIs
+  leave_one_out: true                              # LOO stats (seed)
+  # BASE operator built ONCE at the MAX views/channels so every condition is a row-subset.
+  base:
+    name: paperF_base
+    grid: {n_lon: 30, n_lat: 18, n_r: 8, r_min: 1.05, r_max: 3.0}
+    rays: {split: train, n_views: 300, max_rays_per_view: 20}
+    whiten: {base_shot_coeff: [1.0e-2, 5.0e-4, 1.0e-2, 5.0e-2], base_sigma_floor: [0,0,0,0]}
+    renderer_step_size: 0.0104
+    base:                                     # <-- nested: which benchmark run to linearize at
+      benchmark_dir: ../../runs_benchmarks/2026_06_19__paper_F_epistemic_uncertainty
+      experiment: clean
+      where: {train_num_views: 300}
+
+  conditions:
+    - { id: clean_300v, eta: 1,  experiment: clean,        where: { train_num_views: 300 } }

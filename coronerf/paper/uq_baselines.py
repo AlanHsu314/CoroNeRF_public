@@ -6,14 +6,18 @@ import matplotlib.pyplot as plt
 from .uncertainty_quantification import _cfg, _outdir          # reuse the paper-fig helpers
 from ..util.figure import _resolve_path, _savefig
 
-_COL = {"oracle": "k", "random": "0.6", "sigma": "#009E73", "emis": "#D55E00",
+_COL = {"oracle": "k", "random": "0.6", "sigma": "#009E73", "emis": "#D55E00", "emis_hat": "#D55E00",
         "dens": "#1f77b4", "fisher": "#9467bd"}
+_LS = {"emis_hat": "--"}                        # b̂_E: b_E's colour, dashed (the same proxy, from the reconstruction)
 
-# ci95 (from the block bootstrap) only exists for these five headline scalars:
+# ci95 (block bootstrap) holds the headline scalars of sigma, b_E and b̂_E; a key that isn't there -> no error bars
 def _ci_key(source, key):
-    if source == "nause":
-        return {"sigma": "nause_sigma", "emis": "nause_emis"}.get(key)
-    return key if key in ("sigma_vs_err", "emis_vs_err", "sigma_vs_err_given_emis") else None
+    return f"nause_{key}" if source == "nause" else key
+
+def _style(m, scfg):
+    """(colour, line style, legend name) of a sparsification curve; yaml method_styles / method_labels override."""
+    st = dict(((scfg.get("method_styles") or {}).get(m)) or {})
+    return st.get("color", _COL.get(m, "C0")), st.get("ls", _LS.get(m, "-")), (scfg.get("method_labels") or {}).get(m, m)
 
 
 # ============================ Mode A: correlation / nAUSE ladder ============================
@@ -37,7 +41,7 @@ def fig_baseline_ladder(spec_path, device_override=None, output_dir_override=Non
         qd = conds[cid]["quantities"][q]; src = s["source"]; key = s["key"]
         if src == "nause":
             v = (qd.get("nause") or {}).get(key)
-            if v is None:                                       # fallback if run predates the nause patch
+            if v is None:                                       # fallback for runs saved before nAUSE was stored
                 au = qd["ause"]; v = au[key] / au["random"] if au.get("random") else np.nan
         else:
             v = qd.get(src, {}).get(key, np.nan)
@@ -97,8 +101,9 @@ def fig_sparsification(spec_path, device_override=None, output_dir_override=None
             if key not in d.files: continue
             y = d[key] - oracle if ymode == "se" else d[key]
             na = (nause_by.get(cid, {}) or {}).get(m)
-            lab = m + (f" (nAUSE={na:.2f})" if na is not None else "")
-            ax.plot(t, y, color=_COL.get(m, "C0"), lw=plot.get("lw", 1.6), label=lab)
+            col, ls, name = _style(m, cfg)
+            lab = name + (f" (nAUSE={na:.2f})" if na is not None else "")
+            ax.plot(t, y, color=col, ls=ls, lw=plot.get("lw", 1.6), label=lab)
         ax.set_title(labels.get(cid, cid), fontsize=plot.get("title_fontsize", 10))
         if i // ncol == nrow - 1: ax.set_xlabel("fraction removed  $t$")
         if i % ncol == 0: ax.set_ylabel(("retained MAE" if ymode == "risk" else "sparsification error") + f"  ({q})")
@@ -140,14 +145,17 @@ def _draw_ladder_ax(ax, root, lcfg, manifest_path, q_default="ne"):
             else: elo.append(np.nan); ehi.append(np.nan)
         kw = dict(color=s.get("color"), marker=s.get("marker", "o"), ls=s.get("ls", "none"),
                   ms=plot.get("ms", 7), mew=plot.get("mew", 1.2), label=s.get("label", s["key"]))
-        if bool(lcfg.get("errorbars", True)) and has_ci: ax.errorbar(x, ys, yerr=[elo, ehi], capsize=2, **kw)
-        else: ax.plot(x, ys, **kw)
+        if "mfc" in s: kw["mfc"] = s["mfc"]                                # e.g. mfc: none -> an open marker
+        xx = x + float(s.get("dx", 0.0))                                   # e.g. dx: 0.12 -> nudge a series sideways
+        if bool(lcfg.get("errorbars", True)) and has_ci: ax.errorbar(xx, ys, yerr=[elo, ehi], capsize=2, **kw)
+        else: ax.plot(xx, ys, **kw)
     for xv in (lcfg.get("dividers") or []): ax.axvline(float(xv) + 0.5, color="0.9", lw=1)
     if bool(lcfg.get("hline0", True)): ax.axhline(0, color="k", lw=0.6)
     ax.set_xticks(x); ax.set_xticklabels([labels.get(i, i) for i in order],
                                          rotation=int(plot.get("tick_rotation", 45)), ha="right", fontsize=int(plot.get("tick_fontsize", 8)))
     ax.set_ylabel(lcfg.get("ylabel", r"Spearman $\rho$"), fontsize=int(plot.get("ylabel_fontsize", 9)))
     ax.set_xlim(-0.5, len(order) - 0.5)
+    if plot.get("ylim"): ax.set_ylim(*plot["ylim"])                       # e.g. headroom above the data for the legend
     ax.legend(fontsize=int(plot.get("legend_fontsize", 8)), ncol=int(plot.get("legend_ncol", 2)),
               loc=plot.get("legend_loc", "best"), framealpha=0.9)
 
@@ -166,8 +174,9 @@ def _draw_spars_ax(ax, root, scfg, baselines_dir, manifest_path, q_default="ne")
         key = f"{q}_risk_{m}"
         if key not in d.files: continue
         y = d[key] - oracle if ymode == "se" else d[key]
-        na = nause.get(m); lab = m + (f" (nAUSE={na:.2f})" if na is not None else "")
-        ax.plot(t, y, color=_COL.get(m, "C0"), lw=plot.get("lw", 1.8), label=lab)
+        na = nause.get(m); col, ls, name = _style(m, scfg)
+        lab = name + (f" (nAUSE={na:.2f})" if na is not None else "")
+        ax.plot(t, y, color=col, ls=ls, lw=plot.get("lw", 1.8), label=lab)
     ax.set_xlabel(r"fraction removed  $t$", fontsize=int(plot.get("label_fontsize", 9)))
     ax.set_ylabel(("retained MAE" if ymode == "risk" else "sparsification error") + f"  ({q})",
                   fontsize=int(plot.get("label_fontsize", 9)))

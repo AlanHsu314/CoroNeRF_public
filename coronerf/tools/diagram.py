@@ -83,6 +83,7 @@ def _save_bare(m, out_base, *, cmap="inferno", vmin=None, vmax=None, log=False,
         p = str(Path(f"{out_base}.{str(ext).lstrip('.')}"))
         fig.savefig(p, dpi=dpi, bbox_inches="tight", pad_inches=0, transparent=transparent)
         paths.append(p)
+    plt.close(fig)
     logger.info("  wrote %s  [vmin=%.4g vmax=%.4g]", Path(paths[0]).name, vmin, vmax)
     return float(vmin), float(vmax)
 

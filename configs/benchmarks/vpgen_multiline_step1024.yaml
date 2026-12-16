@@ -1,0 +1,72 @@
+###########################################################################################################
+### Quadrature mismatch: the paper's scene (CR2283) rendered at step 1/1024, for
+### 2026_11_10__paper_F_quadrature_step1024.yaml
+###   python scripts/run_benchmark.py --spec vpgen_multiline_step1024.yaml
+### vpgen_multiline.yaml (the paper's master set) with only these changes:
+###   1. benchmark name and output_dir: its own folders. With the paper's name, the launcher would rewrite
+###      runs_benchmarks/master_datasets_multiline/spec_snapshot.yaml and manifest.json (the record of how the
+###      paper's set was made) and put this set inside datasets/master_datasets_multiline/
+###   2. experiment name res256_v2_step1024 (its own run name)
+###   3. renderer.step_size 1/1024 (paper: 1/256), set once, in the fixed block
+###   4. vpgen.ray_chunk 8192: each view rendered in chunks of rays (~2900 samples per ray at 1/1024)
+###   5. the run_dir_name override dropped (the launcher overwrites it with the run name, so it never had an effect)
+### Same LUT and cube (data/LUT/v2: ccoef_LUT, grid_vals and psi_fields of the paper's set), same camera
+### (215 R_sun, lat 0, FOV +-3 R_sun, 256 x 256), same 3000 longitudes, same seed.
+### Dataset: ../../datasets/master_datasets_multiline_step1024/res256_v2_step1024__seed-12648430__17ebc197
+###########################################################################################################
+benchmark:
+  name: master_datasets_multiline_step1024
+  base_config: ../config_coronerf.yaml
+  output_dir: ../../runs_benchmarks/master_datasets_multiline_step1024
+
+  fixed:
+    mode: vpgen
+    verbosity: 1
+    debug: True
+    device: cuda
+    io.no_save: False
+    use_dummy_dir: False
+
+    wandb.enabled: False
+    wandb.mode: offline
+
+    # vpgen sets renderer.use_gt_ne=True internally; GT generation runs with target ne (as the paper's set)
+    reconstruction.target: ne
+
+    # dataset root: <dataset_base_dir>/<benchmark name>/<run name>
+    dataset_base_dir: ../../datasets
+
+    LUT_dir: ../../data/LUT/v2                     # the paper's v2 LUT bundle: ccoef_LUT, grid_vals, CR2283 psi_fields
+
+    renderer.renderer_model: uniform
+    renderer.step_size: 0.0009765625               # << 1/1024 (the paper's set: 0.00390625 = 1/256)
+    renderer.wavelengths: [10747.0, 10798.0, 25846.4727, 39292.7305]
+
+    ion_kwargs.ion_name: fe13_si9_lut
+    ion_kwargs.n_levels: 50
+    ion_kwargs.wavelengths: [10747.0, 10798.0, 25846.4727, 39292.7305]
+    ion_kwargs.line_names:
+      - Fe XIII 1074.7
+      - Fe XIII 1079.8
+      - Si IX 2584.6
+      - Si IX 3929.3
+
+    vpgen.fov_rsun: 3
+    vpgen.n_lon: 3000
+    vpgen.obs_r: 215
+    vpgen.dtype: float
+    vpgen.ray_chunk: 8192                          # rays per render call: 8192 rays x <= ~2900 samples at 1/1024
+
+    vpgen.dump_samples: False
+    vpgen.dump_samples_only_first: True
+    vpgen.dump_samples_max: 200000
+    vpgen.dump_samples_bins: 200
+    vpgen.dump_samples_stats_max: 2000000
+
+  seeds: [0xC0FFEE]
+
+  experiments:
+    - name: res256_v2_step1024
+      overrides:
+        vpgen.spatial_H: 256
+        vpgen.spatial_W: 256

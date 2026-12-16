@@ -21,6 +21,7 @@ from ..paper.uncertainty_quantification import fig_ladder, fig_identifiability, 
 from ..paper.los_filmstrip import generate_los_filmstrip
 from ..paper.channel_strip import fig_channel_strip
 from ..paper.uq_baselines import fig_baseline_ladder, fig_sparsification, fig_baseline_summary, fig_errorcap_ladder
+from ..paper.ensemble_panels_multiscene import fig_ensemble_panels_multiscene
 
 # identifiability diagnostics 
 from ..identifiability.disagreement_diagnostics import (
@@ -56,6 +57,7 @@ _KIND = {
     "los_filmstrip":      generate_los_filmstrip,                      # rendered ne and Te filmstrip
     "ensemble_panels":    fig_ensemble_panels,                         # ensemble mean/err/disagreement (+ analytic post/crb/pdom, paperF) 
     "uq_ensemble_slice":  fig_ensemble_slice_composite,                # composite ensemble shell and slice for the paper (paperF)
+    "ensemble_panels_multiscene": fig_ensemble_panels_multiscene,      # multi-benchmark ensemble shells (paperF dev + held-out scene)
     "channel_strip":      fig_channel_strip,                           # channel strip, displays dataset, requires bench (paperB)                    
 }
 

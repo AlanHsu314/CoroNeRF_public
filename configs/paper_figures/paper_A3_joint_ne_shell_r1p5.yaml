@@ -1,0 +1,93 @@
+# Figure 2 (main text): the DENSITY of the joint density-temperature reconstructions (all four channels, CR2283,
+# noiseless, 60k steps) at 1.51 R_sun. Same layout and plot settings as paper_A2_density_shell_r1p5.yaml (the earlier
+# density-only benchmark): GT | Classical | MLP | Hash grid on top, residuals below. The temperature version (Figure 11)
+# is paper_A3_joint_temp_shell_r1p5.yaml, with the same runs.
+#   python -m coronerf.tools.paper_figures --kind shell_panels --spec paper_A3_joint_ne_shell_r1p5.yaml
+#   -> paper_outputs/figures/paper_A3/shells/paper_A3_joint_ne_shell_r1p5.{png,pdf}
+#
+# Every panel is pinned to one run: the median of the model's three seeds by inner-band n_e MAE, by inner-band T_e MAE and by
+# the selection score S alike (each run's summary.json), so the two figures show the same runs.
+#   Classical = Grid-Reg (lambda_smooth 10), 0xDECAF
+#   MLP       = L 6, shared layout, bounded outputs, 0xC0FFEE
+#   Hash grid = B2's all4 run 0xC0FFEE: one of the three hash runs in Table 13, and the run of Figure 13. It lives in
+#               the B2 benchmark, so it is selected by run_dir (resolved from this file's folder, like benchmark_dir).
+# The GT shell comes from the first non-GT panel (Classical); all three runs use the same CR2283 dataset.
+figure_id:
+  group: paper_A3
+  slug: shells
+  section: main
+
+figure:
+  name: paper_A3_joint_ne_shell_r1p5
+
+  benchmark_dir: ../../runs_benchmarks/2026_11_07__paper_A3_joint_representation
+
+  path_remap:
+    enabled: true
+    only_if_missing: true
+    prefix_rewrites:
+      - from: <REPO_ROOT>
+        to: <REPO_ROOT>
+
+  quantity: ne
+  radius: 1.5                              # nearest shell: 1.5068 R_sun, as paper_A2_density_shell_r1p5.yaml
+  device: cuda
+
+  # recorded in the manifest only: every panel below is pinned
+  selection_metric: final/ne_shell_inner/shell_mean_abs_dlog_mean
+  selection_policy: median
+  select_mode: min
+
+  panels:
+    - label: Ground truth
+      source: gt
+
+    - label: Classical
+      run_name: grid_smooth_10__seed-912559__aa78894e
+
+    - label: MLP
+      run_name: mlp_L6_shared__seed-12648430__298a4439
+
+    - label: Hash grid
+      run_dir: ../../runs_benchmarks/2026_08_16__paper_B2_joint_target_channel_ablation/runs/all4__seed-12648430__10bda11f
+
+  residual:
+    enabled: true
+    show_gt_zero: false
+
+  plot:                                    # paper_A2_density_shell_r1p5.yaml's, unchanged
+    title: null
+    figsize: [10, 4]
+    dpi: 300
+    formats: [png, pdf]
+
+    font_size: 9
+    title_font_size: 10
+    tick_font_size: 9
+
+    longitude_mode: zero_360
+    xlabel: Longitude [deg]
+    ylabel: Latitude [deg]
+    aspect: auto
+    interpolation: nearest
+
+    field_cmap: inferno
+    residual_cmap: PiYG
+
+    field_color:                           # GT percentiles
+      source: gt
+      percentile: [1.0, 99.0]
+      label: "$\\log_{10} n_e$"
+
+    residual_color:                        # symmetric, 99th percentile of |residual| pooled over the three panels
+      percentile: 99.0
+      label: "$\\Delta \\log_{10} n_e$"
+
+    colorbar_fraction: 0.035
+    colorbar_pad: 0.02
+
+    wspace: 0.02
+    hspace: 0.06
+    w_pad: 0.02
+    h_pad: 0.02
+    pack_ticks: true

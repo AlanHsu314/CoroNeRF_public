@@ -116,6 +116,10 @@ def run_benchmark(spec_path: Union[Path, str]) -> list[dict]:
         summary = run_single_experiment(resolved, cfg_path = bench['base_config'])
         results.append(summary)
 
+        # safety net: free any figure the run left open (a crash mid-plot, or a helper that forgot to close one)
+        import matplotlib.pyplot as plt
+        plt.close("all")
+
         # save status
         row['status'] = summary.get('status', 'unknown')
         manifest['runs'].append(row)

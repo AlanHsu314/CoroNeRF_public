@@ -1,0 +1,46 @@
+##########################################################################################################
+### Held-out scene CR2290: the localization analysis (paper Tables 1 and 22; the quantities of Tables 3, 4, 7, 8)
+###   python -m coronerf.tools.disagreement --kind baselines --spec baselines_heldout_cr2290.yaml --device cuda
+### baselines_paper_F.yaml with only these changes:
+###   1. name -> heldoutCR2290_baselines (writes runs_identifiability/baselines/heldoutCR2290_baselines/)
+###   2. benchmark_dir (here and in base.base) -> the CR2290 benchmark (2026_11_06__paper_F_heldout_cr2290.yaml)
+###   3. base.name -> heldoutCR2290_base: its own operator, built once (~minutes), from CR2290's own data and truth.
+###      It is linearized at the truth (operating point "gt", as paper_F's), so the base run only supplies the
+###      dataset, renderer and rays; m* (the truth on the control grid) is CR2290's
+###   4. conditions: clean_300v and noise_x9 only (the two conditions the held-out scene repeats)
+### Everything else (control grid, rays, whitening, band, shells, E_cap, AUSE grid, bootstrap, leave-one-out) is
+### paper_F's, so every number is directly comparable with runs_identifiability/baselines/paperF_baselines/.
+##########################################################################################################
+baselines:
+  name: heldoutCR2290_baselines
+  benchmark_dir: ../../runs_benchmarks/2026_11_06__paper_F_heldout_cr2290
+  output_root: ../../runs_identifiability          # writes operators/heldoutCR2290_base__<tag>/
+  device: cuda
+  path_remap:
+      enabled: true
+      prefix_rewrites:
+        - {from: <REPO_ROOT>,
+           to: <REPO_ROOT>}
+  band: { r_min: 1.1, r_max: 2.0 }                 # pooled inner band; or e.g. radii: [1.5]
+  shells: { edges: [] }                            # [] -> one shell per native in-band radius (3 shells at n_r=8).
+                                                   # for ~0.1R shells: set base.grid.n_r: 20 AND edges: [1.10,1.20,...,2.00]
+  ecap: { max_splits: 2000, seed: 0 }              # per-field E_cap + split-seed generalization + longitude-rotation null
+  t_grid: { n: 100, t_max: 0.95 }                  # abstention grid for AUSE
+  n_random: 20
+  n_boot: 2000                                     # bootstrap CIs
+  leave_one_out: true                              # LOO stats (seed)
+  # BASE operator built ONCE at the MAX views/channels so every condition is a row-subset.
+  base:
+    name: heldoutCR2290_base
+    grid: {n_lon: 30, n_lat: 18, n_r: 8, r_min: 1.05, r_max: 3.0}
+    rays: {split: train, n_views: 300, max_rays_per_view: 20}
+    whiten: {base_shot_coeff: [1.0e-2, 5.0e-4, 1.0e-2, 5.0e-2], base_sigma_floor: [0,0,0,0]}
+    renderer_step_size: 0.0104
+    base:                                     # <-- nested: which benchmark run to linearize at
+      benchmark_dir: ../../runs_benchmarks/2026_11_06__paper_F_heldout_cr2290
+      experiment: clean
+      where: {train_num_views: 300}
+
+  conditions:
+    - { id: clean_300v, eta: 1,  experiment: clean,        where: { train_num_views: 300 } }
+    - { id: noise_x9,   eta: 9,  experiment: noise_x9,     where: { train_num_views: 300 } }

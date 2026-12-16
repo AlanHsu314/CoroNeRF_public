@@ -104,7 +104,7 @@ def generate_los_filmstrip(spec_path, device_override=None, output_dir_override=
 
     # shared geometry / render params (columns = viewpoints)
     n = int(cfg.get("n_cols", 5))
-    lat = float(cfg.get("lat", 0.0))
+    lat = float(cfg.get("lat", 0.0))                                 # degrees, as lon_range; render_los_map takes radians
     lon0, lon1 = cfg.get("lon_range", [0.0, 360.0])
     lons = np.linspace(float(lon0), float(lon1), n, endpoint=bool(cfg.get("lon_endpoint", False)))
     rp = dict(cfg.get("render", {}) or {})
@@ -114,7 +114,7 @@ def generate_los_filmstrip(spec_path, device_override=None, output_dir_override=
     n_uniform = int(rp.get("uniform_samples", 512))
     if n_uniform > 0 and integ_r_max is None:
         integ_r_max = float(fov)
-    rkw = dict(lat=lat, obs_r=float(rp.get("obs_r", 215.0)), H=int(rp.get("H", 512)),
+    rkw = dict(lat=float(np.radians(lat)), obs_r=float(rp.get("obs_r", 215.0)), H=int(rp.get("H", 512)),
                W=int(rp.get("W", 512)), fov_rsun=fov, chunk_rays=int(rp.get("chunk_rays", 8192)),
                r_min_rsun=integ_r_min, r_max_rsun=integ_r_max, uniform_samples=n_uniform)
 
@@ -141,7 +141,7 @@ def generate_los_filmstrip(spec_path, device_override=None, output_dir_override=
         try:
             for ri in ris:
                 use_gt = (rows[ri]["source"] == "gt")
-                rendered[ri] = [render_los_map(state, rows[ri]["quantity"], lon=float(L),
+                rendered[ri] = [render_los_map(state, rows[ri]["quantity"], lon=float(np.radians(L)),
                                                use_gt=use_gt, channels=rows[ri].get("channels"), **rkw) for L in lons]
         finally:
             _release_state(state)

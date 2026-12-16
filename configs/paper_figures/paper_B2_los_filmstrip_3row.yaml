@@ -1,0 +1,68 @@
+# Figure 3: the LOS film strip with a total-emissivity row on top (CR2283, B2 all-four-channel model). Its column n_e
+# and T_e rows render exactly as the two-row paper_B2_los_filmstrip.yaml: same run, render settings and colour limits.
+#   python -m coronerf.tools.paper_figures --kind los_filmstrip --spec paper_B2_los_filmstrip_3row.yaml
+#   -> paper_outputs/figures/paper_B2/los_filmstrip/paper_B2_los_filmstrip_3row.{pdf,png}
+figure_id: {group: paper_B2, slug: los_filmstrip, section: main}
+figure:
+  name: paper_B2_los_filmstrip_3row
+  benchmark_dir: ../../runs_benchmarks/2026_08_16__paper_B2_joint_target_channel_ablation
+  device: cuda
+  path_remap:
+    enabled: true
+    only_if_missing: true
+    prefix_rewrites:
+      - from: <REPO_ROOT>
+        to: <REPO_ROOT>
+
+  # paper_B2_los_filmstrip.yaml's selection {experiment: all4, where: {train_num_views: 300}} takes the first seed
+  # by string order:
+  # all4__seed-12246302__1db11f5a (0xBADD1E). Pinned here so the figure cannot change if runs are added.
+  run: {run_names: [all4__seed-12246302__1db11f5a]}
+  source: pred
+  n_cols: 6
+  lat: 0.0
+  lon_range: [0.0, 180.0]
+
+  render:
+    H: 512
+    W: 512
+    fov_rsun: 1.5
+    obs_r: 215.0
+    chunk_rays: 8192
+    integ_r_min_rsun: 1.1
+    integ_r_max_rsun: 2.5
+    uniform_samples: 1024
+
+  mask: {r_min_rsun: 0.0, r_max_rsun: 2.0}
+
+  quantities:
+    - {quantity: emission,  channels: null, cmap: magma,   label: "total $\\epsilon$",                  log: true,
+       color: {percentile: [2.0, 99.5]}}
+    - {quantity: column_ne,                 cmap: inferno, label: "column $n_{\\rm e}$",                log: false,
+       color: {percentile: [2.0, 99.5]}}
+    - {quantity: ewt_temp,                  cmap: viridis, label: "$\\epsilon$-weighted $T_{\\rm e}$", log: false,
+       color: {percentile: [2.0, 98.0]}}
+
+  color_limits:                                # paper_B2_los_filmstrip.yaml's, for the column n_e and T_e rows
+    column_ne: {vmin: 0.1e19, vmax: 1.3e19}
+    ewt_temp:  {vmin: 1.0e6, vmax: 1.9e6}
+
+  plot:
+    figsize: [11, 5.2]         # the two-row version is [11, 3.5]
+    dpi: 300
+    formats: [pdf, png]
+    font_size: 9
+    title_font_size: 11
+    tick_font_size: 9
+    aspect: equal
+    interpolation: nearest
+    colorbar: true
+    colorbar_fraction: 0.012
+    colorbar_pad: 0.01
+    bad_color: black
+    title: null
+
+    wspace: 0.02
+    hspace: 0.06
+    w_pad: 0.02
+    h_pad: 0.02

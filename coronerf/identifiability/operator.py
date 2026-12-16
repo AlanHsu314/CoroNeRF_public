@@ -2,7 +2,7 @@
 ### identifiability/operator.py
 ### Build ONCE (expensive), save EVERYTHING needed for diagnostics.
 ### Artifact = operator.npz (arrays) + operator_meta.json (provenance).
-### All diagnostics (Stage 2) read this; the Jacobian is never recomputed.
+### All diagnostics read this; the Jacobian is never recomputed.
 ##########################################################
 
 from __future__ import annotations

@@ -53,14 +53,25 @@ def _ause(risk_u, risk_oracle, t_grid):
     se = np.maximum(np.asarray(risk_u) - np.asarray(risk_oracle), 0.0)
     return float(np.trapz(se, t_grid))
 
+# b̂_E: the deployable inverse emissivity (from the reconstruction, not the truth)
+_HEADLINE_EXTRA = ("emis_hat",)       # proxies that get the same three scalars as b_E (emis) wherever they are present
+
 def _headline(u, e, proxies, t_grid):
-    """The five scalars the paper reports, recomputed cheaply (used by the bootstrap)."""
+    """The five scalars the paper reports, recomputed cheaply (used by the bootstrap and leave-one-seed-out),
+    plus the same three b_E scalars for each _HEADLINE_EXTRA proxy present in `proxies` (emis_hat = b̂_E)."""
     r_ue = _spearman(u, e); p = proxies["emis"]; r_pe = _spearman(p, e); r_up = _spearman(u, p)
     ro = _risk_curve(e, e, t_grid); rr = _risk_random(e, t_grid, n_rand=5); ar = _ause(rr, ro, t_grid) or np.nan
-    return {"sigma_vs_err": r_ue, "emis_vs_err": r_pe,
-            "sigma_vs_err_given_emis": _partial(r_ue, r_up, r_pe),
-            "nause_sigma": _ause(_risk_curve(e, u, t_grid), ro, t_grid) / ar,
-            "nause_emis":  _ause(_risk_curve(e, p, t_grid), ro, t_grid) / ar}
+    out = {"sigma_vs_err": r_ue, "emis_vs_err": r_pe,
+           "sigma_vs_err_given_emis": _partial(r_ue, r_up, r_pe),
+           "nause_sigma": _ause(_risk_curve(e, u, t_grid), ro, t_grid) / ar,
+           "nause_emis":  _ause(_risk_curve(e, p, t_grid), ro, t_grid) / ar}
+    for nm in _HEADLINE_EXTRA:
+        if nm in proxies:
+            q = proxies[nm]; r_qe = _spearman(q, e); r_uq = _spearman(u, q)
+            out[f"{nm}_vs_err"] = r_qe
+            out[f"sigma_vs_err_given_{nm}"] = _partial(r_ue, r_uq, r_qe)
+            out[f"nause_{nm}"] = _ause(_risk_curve(e, q, t_grid), ro, t_grid) / ar
+    return out
 
 def _boot_ci(u3, e3, prox3, t_grid, n_boot, seed=0):
     """95% CIs by resampling whole longitude columns (respects spatial autocorrelation)."""
@@ -107,7 +118,8 @@ def _diag_fisher_and_mstar(op, shot_coeff, floor):
     return diagH, np.asarray(op["control_values"]).reshape(-1), sel
 
 def _gt_emissivity(state, mstar_g, r_axis, channels):
-    """mstar_g: (Q,L,P,R) log10 GT fields -> total emissivity (L,P,R) over `channels`.
+    """mstar_g: (Q,L,P,R) log10 fields -> total emissivity (L,P,R) over `channels`. Called with the GT fields m*
+    (b_E) and with the ensemble-mean fields m̄ (b̂_E): same LUT (the run's renderer), same lines, same voxels.
     RegularTrilinearField.forward returns (C, N) (channels-first); select channel rows and sum axis 0."""
     if mstar_g.shape[0] < 2:
         raise ValueError("emissivity needs both nₑ and T (target must be 'ne_t')")
@@ -130,19 +142,21 @@ def _fig(save, jrec, quantities, out_base, cfg):
     import matplotlib.pyplot as plt
     t = save["t_grid"]; nq = len(quantities)
     fig, axs = plt.subplots(nq, 2, figsize=(11, 3.6 * nq), squeeze=False)
-    bars = ["sigma_vs_err", "emis_vs_err", "dens_vs_err", "fisher_vs_err",
-            "sigma_vs_err_given_emis", "emis_vs_err_given_sigma"]
-    blab = ["σ·e", "emis·e", "dens·e", "fish·e", "σ·e|emis", "emis·e|σ"]
-    curves = [("oracle", "k"), ("random", "0.6"), ("sigma", "#1f77b4"),
-              ("emis", "#ff7f0e"), ("dens", "#2ca02c"), ("fisher", "#9467bd")]
+    bars = ["sigma_vs_err", "emis_vs_err", "emis_hat_vs_err", "dens_vs_err", "fisher_vs_err",
+            "sigma_vs_err_given_emis", "sigma_vs_err_given_emis_hat", "emis_vs_err_given_sigma", "emis_hat_vs_err_given_sigma"]
+    blab = ["σ·e", "emis·e", "emis_hat·e", "dens·e", "fish·e", "σ·e|emis", "σ·e|emis_hat", "emis·e|σ", "emis_hat·e|σ"]
+    bcol = ["#1f77b4", "#ff7f0e", "#d62728", "#2ca02c", "#9467bd", "#1f77b4", "#1f77b4", "#ff7f0e", "#d62728"]
+    curves = [("oracle", "k", "-"), ("random", "0.6", "-"), ("sigma", "#1f77b4", "-"),
+              ("emis", "#ff7f0e", "-"), ("emis_hat", "#d62728", "--"), ("dens", "#2ca02c", "-"), ("fisher", "#9467bd", "-")]
     for qi, q in enumerate(quantities):
         cor = jrec["quantities"][q]["correlations"]; au = jrec["quantities"][q]["ause"]
-        axs[qi][0].bar(range(len(bars)), [cor.get(b, np.nan) for b in bars],
-                       color=["#1f77b4", "#ff7f0e", "#2ca02c", "#9467bd", "#1f77b4", "#ff7f0e"])
+        axs[qi][0].bar(range(len(bars)), [cor.get(b, np.nan) for b in bars], color=bcol)
         axs[qi][0].set_xticks(range(len(bars))); axs[qi][0].set_xticklabels(blab, rotation=30, ha="right", fontsize=8)
         axs[qi][0].axhline(0, color="k", lw=0.6); axs[qi][0].set_ylabel(f"{q}  Spearman ρ")
-        for nm, c in curves:
-            axs[qi][1].plot(t, save[f"{q}_risk_{nm}"], color=c, lw=1.6, label=f"{nm} (AUSE={au.get(nm, 0):.3f})")
+        for nm, c, ls in curves:
+            if f"{q}_risk_{nm}" not in save:
+                continue
+            axs[qi][1].plot(t, save[f"{q}_risk_{nm}"], color=c, lw=1.6, ls=ls, label=f"{nm} (AUSE={au.get(nm, 0):.3f})")
         axs[qi][1].set_xlabel("fraction removed  t"); axs[qi][1].set_ylabel(f"{q} retained MAE")
         axs[qi][1].legend(fontsize=7, ncol=2)
     fig.tight_layout()
@@ -222,21 +236,26 @@ def _ecap_field(mh_q, mstar_q, lpr, max_splits=2000, seed=0):
             "rot_percentile": rot_pct, "n_rot": int(rot.size),
             "_split_samples": sp, "_rot_samples": rot}
 
-def _loo_stability(mhats, mstar, shape, qi, r_mask, p_emis, t_grid):
+def _loo_stability(mhats, mstar, shape, qi, r_mask, p_emis, t_grid, p_emis_hat_loo=None):
     """Leave-one-seed-out stability of the localization signal, for ONE field block.
     For each seed j: drop it, recompute sigma_ens^(-j) and eps^(-j)=|mbar^(-j)-m*| from the K-1
     remaining seeds (both move; the emissivity proxy p_emis is GT-based and stays fixed), then
-    recompute the headline metrics on the SAME in-band voxels. Returns per-seed arrays (length K)."""
+    recompute the headline metrics on the SAME in-band voxels. Returns per-seed arrays (length K).
+    p_emis_hat_loo (K, N_in), optional: b̂_E of each leave-one-out mean mbar^(-j), in-band and oriented like
+    p_emis. Unlike b_E it moves with the ensemble; adds the partial rho(sigma, e | b̂_E) per left-out seed."""
     K = mhats.shape[0]
     Mq = int(np.prod(shape[1:]))                      # voxels per field  (n_lon*n_lat*n_r)
     sl = slice(qi * Mq, (qi + 1) * Mq)
     keys = ["sigma_vs_err", "sigma_vs_err_given_emis", "nause_sigma"]
+    if p_emis_hat_loo is not None:
+        keys.append("sigma_vs_err_given_emis_hat")
     out = {k: [] for k in keys}
     for j in range(K):
         mh = np.delete(mhats, j, axis=0)              # (K-1, M)
         sig_j = mh.std(0, ddof=1)[sl].reshape(shape[1:])[:, :, r_mask].ravel()
         err_j = np.abs(mh.mean(0) - mstar)[sl].reshape(shape[1:])[:, :, r_mask].ravel()
-        h = _headline(sig_j, err_j, {"emis": p_emis}, t_grid)   # same 5-scalar recipe as the bootstrap
+        prox_j = {"emis": p_emis} if p_emis_hat_loo is None else {"emis": p_emis, "emis_hat": p_emis_hat_loo[j]}
+        h = _headline(sig_j, err_j, prox_j, t_grid)   # same recipe as the bootstrap
         for k in keys:
             out[k].append(float(h[k]))
     return {k: np.asarray(v, float) for k, v in out.items()}
@@ -252,7 +271,7 @@ def _loo_summary(arr):
             "range": float(v.max() - v.min()), "iqr": float(q75 - q25), "n": int(v.size)}
 
 def _fig_shells(jrec, quantities, out_base, cfg):
-    """Within-shell rho(sigma,e) and partial rho(sigma,e|b_E) vs radius; dotted line = pooled value."""
+    """Within-shell rho(sigma,e) and partials rho(sigma,e|b_E), rho(sigma,e|b̂_E) vs radius; dotted line = pooled value."""
     import matplotlib.pyplot as plt
     nq = len(quantities)
     fig, axs = plt.subplots(1, nq, figsize=(5.2 * nq, 3.6), squeeze=False); axs = axs[0]
@@ -264,6 +283,9 @@ def _fig_shells(jrec, quantities, out_base, cfg):
         axs[qi].plot(r, [s["correlations"]["sigma_vs_err"] for s in ps], "o-", label=r"$\rho(\sigma,\epsilon)$")
         axs[qi].plot(r, [s["correlations"]["sigma_vs_err_given_emis"] for s in ps], "s--",
                      label=r"$\rho(\sigma,\epsilon\,|\,b_E)$")
+        if all("sigma_vs_err_given_emis_hat" in s["correlations"] for s in ps):
+            axs[qi].plot(r, [s["correlations"]["sigma_vs_err_given_emis_hat"] for s in ps], "^:",
+                         label=r"$\rho(\sigma,\epsilon\,|\,\hat b_E)$")
         pooled = jrec["quantities"][q]["correlations"]["sigma_vs_err"]
         axs[qi].axhline(pooled, color="0.5", ls=":", lw=1.2, label=f"pooled ρ={pooled:.2f}")
         axs[qi].axhline(0, color="k", lw=0.6)
@@ -301,6 +323,7 @@ def _shell_summary(shell_recs):
     return {"n_shells": len(shell_recs),
             "sigma_vs_err":            agg(lambda s: s["correlations"]["sigma_vs_err"]),
             "sigma_vs_err_given_emis": agg(lambda s: s["correlations"]["sigma_vs_err_given_emis"]),
+            "sigma_vs_err_given_emis_hat": agg(lambda s: s["correlations"].get("sigma_vs_err_given_emis_hat", float("nan"))),
             "nause_sigma":             agg(lambda s: s["nause"].get("sigma", float("nan")))}
 
 def _fig_ecap(save, jrec, quantities, out_base, cfg):
@@ -394,16 +417,27 @@ def run_baselines(spec_path, device_override=None, output_dir_override=None):
         mstar_g = mstar.reshape(shape); sig_g = sig.reshape(shape); err_g = err.reshape(shape); fish_g = diagH.reshape(shape)
 
         st = _build_state_for_analysis(_resolve_run_dir(srows[0], bdir), device_override=device, path_remap=path_remap)
-        eps = _gt_emissivity(st, mstar_g, r_axis, sel); del st                                # (L,P,R)
+        eps = _gt_emissivity(st, mstar_g, r_axis, sel)                                        # b_E:  E(m*)  (L,P,R)
+        eps_hat = _gt_emissivity(st, mbar.reshape(shape), r_axis, sel)                       # b̂_E: E(m̄), same LUT/lines/voxels
+        eps_hat_loo = None                                                                   # b̂_E of each leave-one-out mean
+        if do_loo and K > 2:
+            eps_hat_loo = np.stack([_gt_emissivity(st, np.delete(mhats, j, axis=0).mean(0).reshape(shape), r_axis, sel)
+                                    for j in range(K)], 0)                                   # (K,L,P,R)
+        del st
         dens = mstar_g[0]                                                                     # log10 nₑ (L,P,R)
 
         cdir = out_root / cid; cdir.mkdir(parents=True, exist_ok=True)
-        save = {"t_grid": t_grid, "r_axis": r_axis, "r_mask": r_mask}
-        jrec = {"id": cid, "eta": eta, "n_seeds": int(mhats.shape[0]), "quantities": {}}
+        save = {"t_grid": t_grid, "r_axis": r_axis, "r_mask": r_mask, "emis_grid": eps, "emis_hat_grid": eps_hat}
+        jrec = {"id": cid, "eta": eta, "n_seeds": int(mhats.shape[0]), "quantities": {},
+                "proxy_defs": {"emis": "b_E: total emissivity of the GT field m* (uses the truth)",
+                               "emis_hat": "b̂_E: total emissivity of the ensemble-mean field m̄ (deployable)",
+                               "dens": "GT log10 n_e (uses the truth)",
+                               "fisher": "diag(J^T Sigma^-1 J) of the linearized operator"}}
         n_boot = int(cfg.get("n_boot", 0))
         for qi, q in enumerate(quantities):
             u3 = sig_g[qi][:, :, r_mask]; e3 = err_g[qi][:, :, r_mask]          # (L,P,Rin) kept for the block bootstrap
-            prox3 = {"emis": -eps[:, :, r_mask], "dens": -dens[:, :, r_mask], "fisher": -fish_g[qi][:, :, r_mask]}
+            prox3 = {"emis": -eps[:, :, r_mask], "emis_hat": -eps_hat[:, :, r_mask],
+                     "dens": -dens[:, :, r_mask], "fisher": -fish_g[qi][:, :, r_mask]}
             u = u3.ravel(); e = e3.ravel(); proxies = {k: v.ravel() for k, v in prox3.items()}
             res = _analyze(u, e, proxies, t_grid, n_rand=n_rand)
             save[f"{q}_u"] = u; save[f"{q}_e"] = e
@@ -419,6 +453,7 @@ def run_baselines(spec_path, device_override=None, output_dir_override=None):
             for (rc, rlo, rhi, smask) in shell_specs:
                 us = sig_g[qi][:, :, smask].ravel(); es = err_g[qi][:, :, smask].ravel()
                 ps = {"emis":   (-eps[:, :, smask]).ravel(),
+                      "emis_hat": (-eps_hat[:, :, smask]).ravel(),
                       "dens":   (-dens[:, :, smask]).ravel(),
                       "fisher": (-fish_g[qi][:, :, smask]).ravel()}
                 rs = _analyze(us, es, ps, t_grid, n_rand=n_rand)               # same metrics, restricted to the shell
@@ -437,7 +472,8 @@ def run_baselines(spec_path, device_override=None, output_dir_override=None):
 
             # --- leave-one-seed-out: does dropping any single run change the localization signal? ---
             if do_loo and K > 2:
-                loo = _loo_stability(mhats, mstar, shape, qi, r_mask, proxies["emis"], t_grid)
+                p_hat_loo = None if eps_hat_loo is None else -eps_hat_loo[:, :, :, r_mask].reshape(K, -1)   # (K, N_in)
+                loo = _loo_stability(mhats, mstar, shape, qi, r_mask, proxies["emis"], t_grid, p_emis_hat_loo=p_hat_loo)
                 save[f"{q}_loo_rho"]     = loo["sigma_vs_err"]
                 save[f"{q}_loo_partial"] = loo["sigma_vs_err_given_emis"]
                 save[f"{q}_loo_nause"]   = loo["nause_sigma"]
@@ -448,6 +484,10 @@ def run_baselines(spec_path, device_override=None, output_dir_override=None):
                                "per_seed": {"rho":     loo["sigma_vs_err"].tolist(),
                                             "partial": loo["sigma_vs_err_given_emis"].tolist(),
                                             "nause":   loo["nause_sigma"].tolist()}}
+                if "sigma_vs_err_given_emis_hat" in loo:
+                    save[f"{q}_loo_partial_emis_hat"] = loo["sigma_vs_err_given_emis_hat"]
+                    qrec["loo"]["partial_emis_hat"] = _loo_summary(loo["sigma_vs_err_given_emis_hat"])
+                    qrec["loo"]["per_seed"]["partial_emis_hat"] = loo["sigma_vs_err_given_emis_hat"].tolist()
 
             # save it
             jrec["quantities"][q] = qrec
@@ -458,9 +498,10 @@ def run_baselines(spec_path, device_override=None, output_dir_override=None):
         _fig_shells(jrec, quantities, cdir / "baselines_shells", cfg)
         _fig_ecap(save, jrec, quantities, cdir / "baselines_ecap", cfg)
         man["conditions"].append(jrec)
-        c = jrec["quantities"]["ne"]
-        logger.info("baselines[%s]: ne  rho(sig,e)=%.3f rho(emis,e)=%.3f  partial(sig|emis)=%.3f  AUSE sig/emis=%.4f/%.4f",
-                    cid, c["correlations"]["sigma_vs_err"], c["correlations"]["emis_vs_err"],
-                    c["correlations"]["sigma_vs_err_given_emis"], c["ause"]["sigma"], c["ause"]["emis"])
+        c = jrec["quantities"]["ne"]; cc = c["correlations"]; na = c["nause"]
+        logger.info(f"baselines[{cid}]: ne  rho(sig,e)={cc['sigma_vs_err']:.3f} rho(emis,e)={cc['emis_vs_err']:.3f} "
+                    f"rho(emis_hat,e)={cc['emis_hat_vs_err']:.3f}  partial(sig|emis)={cc['sigma_vs_err_given_emis']:.3f} "
+                    f"partial(sig|emis_hat)={cc['sigma_vs_err_given_emis_hat']:.3f}  "
+                    f"nAUSE sig/emis/emis_hat={na['sigma']:.3f}/{na['emis']:.3f}/{na['emis_hat']:.3f}")
     save_json(man, out_root / "baselines_manifest.json")
     return man

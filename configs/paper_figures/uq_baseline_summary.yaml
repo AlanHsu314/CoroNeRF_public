@@ -26,12 +26,16 @@ baseline_summary:
     ylabel: "Spearman $\\rho$ with $\\epsilon_{\\rm mean}$"
     series:
       - { source: correlations, key: sigma_vs_err,            label: "cross-seed instability $\\rho(\\sigma_{\\rm ens}, \\epsilon_{\\rm mean})$",                     color: "#009E73", marker: o }
-      - { source: correlations, key: emis_vs_err,             label: "inverse emissivity $\\rho(b_{\\mathcal{E}}, \\epsilon_{\\rm mean})$",        color: "#D55E00", marker: s }
+      - { source: correlations, key: emis_vs_err,             label: "inverse emissivity $\\rho(b_{\\mathcal{E}}, \\epsilon_{\\rm mean})$",        color: "#D55E00", marker: s, dx: -0.12 }
+      - { source: correlations, key: emis_hat_vs_err,         label: "deployable inverse emissivity $\\rho(\\hat b_{\\mathcal{E}}, \\epsilon_{\\rm mean})$", color: "#D55E00", marker: s, mfc: none, dx: 0.12 }
       - { source: correlations, key: sigma_vs_err_given_emis, label: "partial $\\rho(\\sigma_{\\rm ens}, \\epsilon_{\\rm mean} \\,|\\,b_{\\mathcal{E}})$", color: "#009E73", marker: ^ }
-    plot: { legend_loc: "upper right", legend_ncol: 1, tick_fontsize: 8, legend_fontsize: 8 }
+      # optional, the partial given the deployable control:
+      # - { source: correlations, key: sigma_vs_err_given_emis_hat, label: "partial $\\rho(\\sigma_{\\rm ens}, \\epsilon_{\\rm mean} \\,|\\,\\hat b_{\\mathcal{E}})$", color: "#009E73", marker: ^, mfc: none, dx: 0.12 }
+    plot: { legend_loc: "upper right", legend_ncol: 1, tick_fontsize: 8, legend_fontsize: 8, ylim: [-0.25, 1.08] }   # ylim: room for the legend
   sparsification:
     condition: noise_x9
     title: "noise $\\eta{=}9$"
-    methods: [oracle, random, sigma, emis]      # sigma=σ_ens, emis=inv-emissivity
+    methods: [oracle, random, sigma, emis, emis_hat]      # sigma=σ_ens, emis=b_E (truth), emis_hat=b̂_E (reconstruction)
+    method_labels: { sigma: "$\\sigma_{\\rm ens}$", emis: "$b_{\\mathcal{E}}$", emis_hat: "$\\hat b_{\\mathcal{E}}$" }
     ymode: risk                                   # "se" (sparsification error) or "risk" (retained MAE)
     plot: { legend_loc: "lower left", legend_fontsize: 7, tick_fontsize: 8 }

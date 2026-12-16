@@ -9,6 +9,7 @@ import torch
 from .camera import make_camera_rays_from_xyz, make_coronal_mask_simple
 from ..geom.coords import llr_to_xyz
 from ..experiments.dirs import save_pickle
+from ..artifacts.intensity import render_rays_chunked
 
 # chatGPT function
 '''
@@ -124,7 +125,14 @@ def generate_psi_viewpoints(pipeline):
     assert obs_r > 0
     assert n_lon > 0
 
-    logger.info(f'vpgen config, (H, W) = {H, W}, fov = {fov_rsun} rsun, n_lon = {n_lon}')
+    # rays per render call. None (default): one call per view, as the paper's set was rendered. An int renders each
+    # view in chunks of that many rays (same per-ray result): the dense (rays x steps) sample tensors grow as
+    # 1 / step_size, ~2900 samples per ray at step 1/1024
+    ray_chunk = cfg.vpgen.get('ray_chunk', None)
+    ray_chunk = None if ray_chunk is None else int(ray_chunk)
+    assert (ray_chunk is None) or (ray_chunk > 0)
+
+    logger.info(f'vpgen config, (H, W) = {H, W}, fov = {fov_rsun} rsun, n_lon = {n_lon}, ray_chunk = {ray_chunk}')
 
     # create list of angles
     lons = np.linspace(0, 2*np.pi, n_lon, endpoint = False, dtype = vp_dtype_np)
@@ -296,9 +304,12 @@ def generate_psi_viewpoints(pipeline):
 
             # -- end dump
 
-            # render
+            # render (in chunks of ray_chunk rays if set)
             with torch.no_grad():
-                eps_I_flat = renderer(rays_o, rays_d)
+                if ray_chunk is None:
+                    eps_I_flat = renderer(rays_o, rays_d)
+                else:
+                    eps_I_flat = render_rays_chunked(pipeline, rays_o, rays_d, chunk_rays = ray_chunk)
 
             # reshape
             eps_I = eps_I_flat.view(H, W, -1).cpu().numpy()

@@ -1,0 +1,86 @@
+# Figure 11 (Appendix D.2): the TEMPERATURE of the joint density-temperature reconstructions at 1.51 R_sun, the
+# companion of Figure 2 (paper_A3_joint_ne_shell_r1p5.yaml): same runs, same layout; only the quantity, colormap and
+# labels change.
+#   python -m coronerf.tools.paper_figures --kind shell_panels --spec paper_A3_joint_temp_shell_r1p5.yaml
+#   -> paper_outputs/figures/paper_A3/shells/paper_A3_joint_temp_shell_r1p5.{png,pdf}
+#
+# Pinned runs (the median of three seeds by inner-band n_e MAE, T_e MAE and S alike; see the density spec):
+#   Classical = Grid-Reg (lambda_smooth 10) 0xDECAF, MLP = L 6 0xC0FFEE, Hash grid = B2 all4 0xC0FFEE (Figure 13's run)
+figure_id:
+  group: paper_A3
+  slug: shells
+  section: appendix
+
+figure:
+  name: paper_A3_joint_temp_shell_r1p5
+
+  benchmark_dir: ../../runs_benchmarks/2026_11_07__paper_A3_joint_representation
+
+  path_remap:
+    enabled: true
+    only_if_missing: true
+    prefix_rewrites:
+      - from: <REPO_ROOT>
+        to: <REPO_ROOT>
+
+  quantity: temp
+  radius: 1.5
+  device: cuda
+
+  selection_metric: final/temp_shell_inner/shell_mean_abs_dlog_mean   # manifest only: every panel is pinned
+  selection_policy: median
+  select_mode: min
+
+  panels:
+    - label: Ground truth
+      source: gt
+
+    - label: Classical
+      run_name: grid_smooth_10__seed-912559__aa78894e
+
+    - label: MLP
+      run_name: mlp_L6_shared__seed-12648430__298a4439
+
+    - label: Hash grid
+      run_dir: ../../runs_benchmarks/2026_08_16__paper_B2_joint_target_channel_ablation/runs/all4__seed-12648430__10bda11f
+
+  residual:
+    enabled: true
+    show_gt_zero: false
+
+  plot:
+    title: null
+    figsize: [10, 4]
+    dpi: 300
+    formats: [png, pdf]
+
+    font_size: 9
+    title_font_size: 10
+    tick_font_size: 9
+
+    longitude_mode: zero_360
+    xlabel: Longitude [deg]
+    ylabel: Latitude [deg]
+    aspect: auto
+    interpolation: nearest
+
+    field_cmap: viridis                    # temperature colormap of Figures 13 and 19
+    residual_cmap: PiYG
+
+    field_color:
+      source: gt
+      percentile: [1.0, 99.0]
+      label: "$\\log_{10} T_e$"
+
+    residual_color:
+      percentile: 99.0
+      label: "$\\Delta \\log_{10} T_e$"
+
+    colorbar_fraction: 0.035
+    colorbar_pad: 0.02
+
+    wspace: 0.02
+    hspace: 0.06
+    w_pad: 0.02
+    h_pad: 0.02
+    pack_ticks: true

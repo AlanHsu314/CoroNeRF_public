@@ -213,13 +213,29 @@ PlasmaField_kwargs:
   head_hidden_dim: 64          # separate decoder head
   head_num_hidden: 2
 
+# PE + MLP baseline for the joint plasma fields (model.name: plasma_mlp), one output per field of reconstruction.target
+PlasmaMLP_kwargs:
+  hidden_dim: 256              # A2's MLP: 4 hidden layers of 256, SiLU
+  num_hidden: 4
+  L: 6                         # positional-encoding octaves: finest period 60 / 2^(L-1) R_sun (L = 6: 1.9, L = 10: 0.117)
+  in_dim: 3
+  use_sh_encoding: True        # concatenates spherical harmonics of the direction
+  sh_degree: 2
+  layout: 'shared'             # 'shared': one MLP, one output per field | 'separate': one MLP per field, same encoding
+  bound_outputs: False         # True: map each field smoothly into its LUT range (the builder reads the ranges from
+                               # cfg.renderer), so the renderer's hard clamp never acts and never stops the gradient
+
+# voxel grid baseline for the joint plasma fields (model.name: plasma_spherical_grid), one grid per field on the PSI axes
+PlasmaSphericalGrid_kwargs:
+  init_values: [7.5, 6.0]      # log10 cm^-3, log10 K; the renderer resets both to their clamp midpoints
+
 ##############################
 ### Legacy NeRF models
 ##############################
 
 # model class
 model:
-  name: 'plasma_hash_field' # 'density_mlp' | 'density_spherical_grid' | 'density_hash_mlp' | 'plasma_mlp' | 'plasma_hash_field'
+  name: 'plasma_hash_field' # 'density_mlp' | 'density_spherical_grid' | 'density_hash_mlp' | 'plasma_mlp' | 'plasma_spherical_grid' | 'plasma_hash_field'
   dtype: 'float'
   test_pe: False
   test_model: False

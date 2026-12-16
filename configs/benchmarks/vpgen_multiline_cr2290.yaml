@@ -1,0 +1,64 @@
+###########################################################################################################
+### Held-out scene CR2290: master dataset (3000 views), for 2026_11_06__paper_F_heldout_cr2290.yaml
+###   python scripts/run_benchmark.py --spec vpgen_multiline_cr2290.yaml
+### vpgen_multiline.yaml (the paper's master set, CR2283) with these changes:
+###   LUT_dir -> data/LUT/v2_cr2290: the v2 LUT files (byte-identical) + CR2290's psi_fields.npz (data/README.md)
+###   its own benchmark name, so nothing can land in datasets/master_datasets_multiline/ (the paper's set)
+###   vpgen.ray_chunk 8192: each view rendered in chunks of rays (same per-ray result, less GPU memory)
+### Same camera (215 R_sun, lat 0, FOV +-3 R_sun, 256x256), same 3000 longitudes, step 1/256.
+### Dataset: ../../datasets/master_datasets_multiline_cr2290/res256_cr2290__seed-12648430__251eab4f
+###########################################################################################################
+benchmark:
+  name: master_datasets_multiline_cr2290
+  base_config: ../config_coronerf.yaml
+  output_dir: ../../runs_benchmarks/master_datasets_multiline_cr2290
+
+  fixed:
+    mode: vpgen
+    verbosity: 1
+    debug: True
+    device: cuda
+    io.no_save: False
+    use_dummy_dir: False
+
+    wandb.enabled: False
+    wandb.mode: offline
+
+    # vpgen sets renderer.use_gt_ne=True internally; GT generation runs with target ne (as the paper's set)
+    reconstruction.target: ne
+
+    dataset_base_dir: ../../datasets
+    LUT_dir: ../../data/LUT/v2_cr2290              # v2 ccoef_LUT.npy + grid_vals.npz (unchanged) + CR2290 psi_fields.npz
+
+    renderer.renderer_model: uniform
+    renderer.step_size: 0.00390625                 # 1/256, production
+    renderer.wavelengths: [10747.0, 10798.0, 25846.4727, 39292.7305]
+
+    ion_kwargs.ion_name: fe13_si9_lut
+    ion_kwargs.n_levels: 50
+    ion_kwargs.wavelengths: [10747.0, 10798.0, 25846.4727, 39292.7305]
+    ion_kwargs.line_names:
+      - Fe XIII 1074.7
+      - Fe XIII 1079.8
+      - Si IX 2584.6
+      - Si IX 3929.3
+
+    vpgen.fov_rsun: 3
+    vpgen.n_lon: 3000
+    vpgen.obs_r: 215
+    vpgen.dtype: float
+    vpgen.ray_chunk: 8192                          # rays per render call (unset: one call per view)
+
+    vpgen.dump_samples: False
+    vpgen.dump_samples_only_first: True
+    vpgen.dump_samples_max: 200000
+    vpgen.dump_samples_bins: 200
+    vpgen.dump_samples_stats_max: 2000000
+
+  seeds: [0xC0FFEE]
+
+  experiments:
+    - name: res256_cr2290
+      overrides:
+        vpgen.spatial_H: 256
+        vpgen.spatial_W: 256

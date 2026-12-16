@@ -63,8 +63,8 @@ def expand_benchmark_spec(spec: dict) -> list[dict]:
             merged.update(exp_overrides)
             merged.update(row)
 
-            # per seed
-            for seed in seeds:
+            # per seed: an experiment's own seeds, else the benchmark's
+            for seed in exp.get('seeds', seeds):
                 merged_with_seed = dict(merged)
                 merged_with_seed['seed'] = seed
 

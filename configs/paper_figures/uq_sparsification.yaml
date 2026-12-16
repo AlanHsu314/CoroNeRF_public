@@ -6,8 +6,9 @@ sparsification:
   manifest:     ../../runs_identifiability/baselines/paperF_baselines/baselines_manifest.json   # nAUSE in legend
   quantity: ne
   conditions: [clean_300v, noise_x9, views_5, si_x1p4]     # the 4 telling regimes
-  condition_labels: { clean_300v: "clean, 300v", noise_x9: "noise x9", views_5: "5 views", si_x1p4: "Si x1.4" }
-  methods: [sigma, emis, oracle, random]                   # add dens/fisher if you want all six
+  condition_labels: { clean_300v: "noiseless (300v)", noise_x9: "Noise $\\times$9", views_5: "5 views", si_x1p4: "Si $\\times$1.4" }
+  methods: [sigma, emis, emis_hat, oracle, random]         # emis_hat = b̂_E; add dens/fisher if you want all seven
+  method_labels: { sigma: "$\\sigma_{\\rm ens}$", emis: "$b_{\\mathcal{E}}$", emis_hat: "$\\hat b_{\\mathcal{E}}$" }
   ncols: 2
   ymode: risk                                              # "risk" (retained MAE) or "se" (sparsification error)
   # plot: { figsize: [9, 6.6] }

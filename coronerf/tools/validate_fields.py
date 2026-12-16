@@ -189,6 +189,7 @@ def test_temp_field(pipeline):
 
             fig_path = subdir / f"temp_periodic_r{r_i}.png"
             plt.savefig(fig_path, dpi=200, bbox_inches="tight")
+            plt.close(fig)                                        # one figure per radius: close it inside the loop
             lg.info(f"Saved periodic temp debug figure to {fig_path}")
 
 def test_ne_field(pipeline):
@@ -368,6 +369,7 @@ def test_ccoef_field(pipeline):
 
             fig_path = subdir / f"ccoef_midpt_test.png"
             plt.savefig(fig_path, dpi=200, bbox_inches="tight")
+            plt.close()                                           # the figure plt.figure() opened above
             lg.info(f"Saved ccoef midpt test debug figure to {fig_path}")
 
 

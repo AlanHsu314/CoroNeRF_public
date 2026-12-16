@@ -1,0 +1,112 @@
+# Figure 19: Figure 13's layout (paper_B2_all4_multi_radius_shells.yaml) for the held-out scene CR2290: GT, prediction
+# and signed residual of log10 n_e and log10 T_e at 1.2 / 1.5 / 1.9 R_sun, for one noiseless (clean, 300-view)
+# ensemble member.
+#   python -m coronerf.tools.paper_figures --kind multi_radius --spec heldout_cr2290_multi_radius_shells.yaml
+#   -> paper_outputs/figures/heldout_cr2290/shells/heldout_cr2290_multi_radius_shells.{png,pdf} (+ _arrays.npz, _manifest.json)
+figure_id:
+  group: heldout_cr2290
+  slug: shells
+  section: appendix
+
+figure:
+  name: heldout_cr2290_multi_radius_shells
+  benchmark_dir: ../../runs_benchmarks/2026_11_06__paper_F_heldout_cr2290
+
+  path_remap:
+    enabled: true
+    only_if_missing: true
+    prefix_rewrites:
+      - from: <REPO_ROOT>
+        to: <REPO_ROOT>
+
+  # Pinned member: 0xBADD1E (12246302). It is the median by Figure 13's metric
+  # (final/temp_shell_inner/shell_mean_abs_dlog_mean 0.01631; tied with 0x8888 at 0.01629 around the median 0.01630,
+  # so `selection_policy: median` would pick either, depending on file order) and the closest to the n_e median
+  # (0.0477 vs 0.0478). It is also the seed Figure 3 shows for CR2283. Not 0xBADA55, the transient member.
+  run:
+    run_name: clean__train_num_views-300__seed-12246302__303383f6
+
+  radii: [1.2, 1.5, 1.9]
+
+  # Figure 13's six rows. Field colours: this scene's own GT percentiles, as in Figure 13. Residual colours: FIXED to
+  # Figure 13's (+-0.2855 dex for n_e, +-0.1109 dex for T_e, from its manifest), so the residual amplitudes of the two
+  # scenes compare by eye; anything larger saturates instead of being rescaled away.
+  rows:
+    - quantity: ne
+      mode: gt
+      row_label: "$n_{\\rm e}$ GT"
+      field_cmap: inferno
+      field_color:
+        source: gt
+        percentile: [1, 99]
+        label: "$\\log_{10} n_{\\rm e}$"
+
+    - quantity: ne
+      mode: pred
+      row_label: "$n_{\\rm e}$ pred."
+      field_cmap: inferno
+      field_color:
+        source: gt
+        percentile: [1, 99]
+        label: "$\\log_{10} n_{\\rm e}$"
+
+    - quantity: ne
+      mode: residual
+      row_label: "$n_{\\rm e}$ residual"
+      residual_cmap: PiYG
+      residual_color:
+        vlim: 0.2855
+        label: "$\\Delta \\log_{10} n_{\\rm e}$"
+
+    - quantity: temp
+      mode: gt
+      row_label: "$T_{\\rm e}$ GT"
+      field_cmap: viridis
+      field_color:
+        source: gt
+        percentile: [1, 99]
+        label: "$\\log_{10} T_{\\rm e}$"
+
+    - quantity: temp
+      mode: pred
+      row_label: "$T_{\\rm e}$ pred."
+      field_cmap: viridis
+      field_color:
+        source: gt
+        percentile: [1, 99]
+        label: "$\\log_{10} T_{\\rm e}$"
+
+    - quantity: temp
+      mode: residual
+      row_label: "$T_{\\rm e}$ residual"
+      residual_cmap: PiYG
+      residual_color:
+        vlim: 0.1109
+        label: "$\\Delta \\log_{10} T_{\\rm e}$"
+
+  plot:
+    figsize: [5.4, 6.6]
+    dpi: 300
+    formats: [png, pdf]
+
+    font_size: 7
+    title_font_size: 8
+    tick_font_size: 6
+
+    longitude_mode: zero_360
+    interpolation: nearest
+    aspect: auto
+
+    xlabel: "Longitude [deg]"
+    ylabel: "Latitude [deg]"
+    column_title_format: "$r={r:.2f}\\,R_\\odot$"
+
+    residual_cmap: PiYG
+    colorbar_fraction: 0.035
+    colorbar_pad: 0.02
+
+    wspace: 0.02
+    hspace: 0.06
+    w_pad: 0.02
+    h_pad: 0.02
+    pack_ticks: true

@@ -1,0 +1,38 @@
+##########################################################################################################
+### Held-out scene CR2290: the ensemble-panel arrays (the inputs of Figure 21, as Figures 6 and 9 for paper_F)
+###   python -m coronerf.tools.disagreement --kind batch --spec seed_disagreement_batch_heldout_cr2290.yaml --device cuda
+### seed_disagreement_batch_paper_F.yaml with only these changes:
+###   1. name -> heldoutCR2290; benchmark_dir -> the CR2290 benchmark (2026_11_06__paper_F_heldout_cr2290.yaml)
+###   2. conditions: clean_300v and noise_x9 only
+### Same fields, radius (1.5 R_sun), error and disagreement definitions and the 0-deg meridional slice as paper_F's.
+##########################################################################################################
+seed_disagreement_batch:
+  name: heldoutCR2290
+  benchmark_dir: ../../runs_benchmarks/2026_11_06__paper_F_heldout_cr2290
+  device: cuda
+  path_remap:
+    enabled: true
+    prefix_rewrites:
+      - {from: <REPO_ROOT>,
+         to: <REPO_ROOT>}
+
+  # shared reduction settings (match your hero spec)
+  fields:
+    quantities: [ne, temp]
+    radii: [1.5]
+    primary_radius: 1.5
+    error_mode: ensemble_mean_abs
+    disagreement: std
+    slice:                       # NEW: emit a fixed-longitude (lat, r) ensemble slice into arrays.npz
+      longitude: 0.0             # deg; the meridian to cut (interpolator is periodic, any value ok)
+      r_min: 1.05
+      r_max: 3.0
+      n_r: 128
+  image_residual: {enabled: false}     # skip the slow per-seed view renders in batch
+  diagnostic: {enabled: false}         # skip the scatter/calibration per condition
+  save_hero: true                      # cheap field-grid PNG per condition
+  plot: {dpi: 200, formats: [png]}
+
+  conditions:
+    - {id: clean_300v, experiment: clean,        where: {train_num_views: 300}}
+    - {id: noise_x9,   experiment: noise_x9,     where: {train_num_views: 300}}

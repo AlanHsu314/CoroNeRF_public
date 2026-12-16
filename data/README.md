@@ -16,3 +16,14 @@ python src/compute_ccoef_LUT_V2.py     # reads data/corona/CR2283/, writes data/
 This tabulates the emission collisional coefficient C(log n_e, log T, log r) per line for the
 Fe XIII 1074.7/1079.8 nm and Si IX 2584.6/3929.3 nm channels, and resamples the PSI fields onto
 `psi_fields.npz`. Confirm the output path and grid extents near the bottom of the script.
+
+## 3. Held-out scene: CR2290 → data/LUT/v2_cr2290/
+The held-out scene keeps the v2 LUT unchanged (its grid bounds come from CR2283's cube); only the PSI fields are new.
+Download the CR2290 run of the same model, https://www.predsci.com/data/runs/cr2290-high/hmi_mast_mas_std_0201/,
+into `data/corona/CR2290/` exactly as in step 1 (`corona.zip`, `.hdf` files; `omas` must say thermodynamic). Then
+```bash
+python src/compute_ccoef_LUT_V2.py --psi-only --model-dir data/corona/CR2290 --output-dir data/LUT/v2_cr2290 --lut-from data/LUT/v2
+```
+`--psi-only` writes `psi_fields.npz` and computes no LUT; `--lut-from` copies `ccoef_LUT.npy` and `grid_vals.npz`
+from `data/LUT/v2/` and checks the copies byte for byte, so `data/LUT/v2_cr2290/` is a complete bundle for
+`vpgen_multiline_cr2290.yaml`. Without arguments the script runs exactly as in step 2.

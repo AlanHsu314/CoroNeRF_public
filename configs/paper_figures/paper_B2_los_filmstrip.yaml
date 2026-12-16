@@ -14,7 +14,7 @@ figure:
   source: pred                 # pred | gt
   n_cols: 6
   lat: 0.0
-  lon_range: [0.0, 360.0]      # even longitudes across a full rotation
+  lon_range: [0.0, 180.0]      # even longitudes
 
   # ZOOM = fov_rsun (the picture frame). Set this to 2.0 to "crop to 2 R_sun".
   render:

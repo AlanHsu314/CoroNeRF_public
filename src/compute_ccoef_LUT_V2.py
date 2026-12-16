@@ -4,8 +4,11 @@ from __future__ import annotations
 ### compute (and store) multi-line ccoef LUT for training
 ###########################################################
 
+import argparse
 import copy
+import hashlib
 import os
+import shutil
 from pathlib import Path
 from typing import Dict, List
 
@@ -307,15 +310,75 @@ def print_channel_order(ion_models) -> None:
     print()
 
 
-def main():
-    output_dir = OUTPUT_DIR
+LUT_FILES = ("ccoef_LUT.npy", "grid_vals.npz")   # the LUT half of a bundle; psi_fields.npz is the scene half
+
+
+def parse_args(argv=None):
+    """
+    No arguments: exactly the original run (CR2283 -> data/LUT/v2, psi fields + LUT).
+    --psi-only: a new scene that keeps an existing LUT (the held-out CR2290 keeps the v2 LUT, byte for byte):
+        python src/compute_ccoef_LUT_V2.py --psi-only --model-dir data/corona/CR2290 --output-dir data/LUT/v2_cr2290 --lut-from data/LUT/v2
+    Relative paths are taken from the current folder.
+    """
+    ap = argparse.ArgumentParser(description="Build the v2 ccoef LUT bundle (ccoef_LUT.npy, grid_vals.npz, "
+                                             "psi_fields.npz) from a PSI/MAS cube.")
+    ap.add_argument("--model-dir", type=Path, default=PSI_MODEL_DIR,
+                    help="PSI/MAS cube folder (default: data/corona/CR2283)")
+    ap.add_argument("--output-dir", type=Path, default=OUTPUT_DIR,
+                    help="output folder (default: data/LUT/v2)")
+    ap.add_argument("--psi-only", action="store_true",
+                    help="write psi_fields.npz only; no LUT is computed (see --lut-from)")
+    ap.add_argument("--lut-from", type=Path, default=None,
+                    help="with --psi-only: copy ccoef_LUT.npy and grid_vals.npz from this LUT folder and check the "
+                         "copies byte for byte, so the output folder is a complete bundle")
+    args = ap.parse_args(argv)
+    if args.lut_from is not None and not args.psi_only:
+        ap.error("--lut-from needs --psi-only (without it, the LUT is computed from the cube)")
+    return args
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def copy_lut_files(lut_from: Path, output_dir: Path) -> None:
+    """
+    Copy the LUT files of an existing bundle into output_dir and check the copies byte for byte.
+    """
+    for name in LUT_FILES:
+        src, dst = lut_from / name, output_dir / name
+        if not src.is_file():
+            raise FileNotFoundError(f"--lut-from: {src} not found")
+        if dst.exists() and dst.resolve() == src.resolve():
+            raise ValueError(f"--lut-from and --output-dir are the same folder: {lut_from}")
+        shutil.copyfile(src, dst)
+        digest = sha256_file(src)
+        if sha256_file(dst) != digest:
+            raise RuntimeError(f"the copy of {src} differs from its source")
+        print(f"Copied {name} from {lut_from} (sha256 {digest[:16]}, identical)")
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    model_dir = Path(args.model_dir).resolve()
+    output_dir = Path(args.output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"Loading PSI model from: {PSI_MODEL_DIR}")
-    corona = psi.Model(str(PSI_MODEL_DIR) + '/') # for some reason pyhdf wanted the '/'
+    print(f"Loading PSI model from: {model_dir}")
+    corona = psi.Model(str(model_dir) + '/') # for some reason pyhdf wanted the '/'
 
     print(f"Saving PSI fields to: {output_dir / 'psi_fields.npz'}")
     save_psi_data(output_dir, corona)
+
+    if args.psi_only:
+        if args.lut_from is not None:
+            copy_lut_files(Path(args.lut_from).resolve(), output_dir)
+        print("Done (--psi-only: no LUT computed).")
+        return
 
     print("Building ion models...")
     ion_models = build_ion_models(ION_SPECS)

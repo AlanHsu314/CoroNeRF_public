@@ -59,11 +59,16 @@ cd ../..
 pip install -c constraints.txt torch==2.1.0 torchvision==0.16.0 torchaudio==2.1.0 --index-url https://download.pytorch.org/whl/cu118
 
 #----------- (4) install other dependencies
-pip install -c constraints.txt matplotlib scipy tqdm nerfacc PyYAML ninja wandb pandas pyhdf opencv-python==4.11.0.86
+pip install -c constraints.txt matplotlib==3.8.0 scipy tqdm nerfacc PyYAML ninja wandb pandas pyhdf opencv-python==4.11.0.86
 # be careful installing requirements, might override the specific versions above pip install -r requirements.txt
 
 #---------- (5) register the coronerf package
 pip install -c constraints.txt -e .
+
+#---------- (6) optional: unit tests (cpu, under a minute)
+pip install -c constraints.txt pytest==9.1.1
+python -m pytest -q coronerf/models/tests       # shallow model tests
+python -m coronerf.tools.check_plasma_models    # the joint-representation models (41 checks, ~30 s)
 ```
 
 ## Quickstart
@@ -101,4 +106,4 @@ If you use this code, please cite the CoroNeRF paper (see `CITATION.cff`) and th
 third-party components it builds on:
 - **pyCELP** - Schad & Dima (2020), *Solar Physics*, 295, 98 (ADS `2020SoPh..295...98S`); software: ASCL `ascl:2112.001`
 - **CHIANTI** atomic database - Dere et al. (1997) plus the version paper for the CHIANTI release you use
-- **PSI/MAS** coronal MHD model (Carrington Rotation 2283) - Predictive Science Inc. (predsci.com), per their data-usage terms
+- **PSI/MAS** coronal MHD model (Carrington Rotations 2283 and 2290) - Predictive Science Inc. (predsci.com), per their data-usage terms
