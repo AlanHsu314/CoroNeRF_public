@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use this software or its results, please cite the paper below."
 title: "CoroNeRF: differentiable multiline neural coronal tomography"
-version: 0.1.0
-date-released: 2026-09-19
+version: 0.2.0
+date-released: 2026-12-17
 license: MIT
 repository-code: "https://github.com/AlanHsu314/CoroNeRF_public"
 url: "https://github.com/AlanHsu314/CoroNeRF_public"
@@ -36,5 +36,5 @@ preferred-citation:
     
   identifiers:
     - type: doi
-      value: "arXiv:2609.28868"
+      value: "10.48550/arXiv.2609.28868"
       description: "arXiv preprint"
